@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- Compact cron widget: borderless header plus one line per job (status, name, next run, failure/disabled state, model badge, run count). Long names and low-priority metadata are truncated/dropped to fit the terminal; prompt previews are no longer rendered in the persistent widget.
+- Failed jobs are swept automatically 15 minutes after their last failed run (checked every minute), instead of waiting for session restart.
+
+### Fixed
+- Scheduler `console.log` lines (`Executing scheduled prompt`, `Auto-cleanup`) no longer print into and corrupt the interactive TUI.
+
 ## [0.5.1] - 2026-11-16
 
 ### Added

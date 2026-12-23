@@ -26,7 +26,7 @@ Schedule future prompts with natural language:
   - **Idle** (idle) — runs once after the agent has been idle for a set time, e.g. for maintenance
 - **Per-task model (optional)**: set `model` on a job to run that prompt in a separate in-process agent session — your current chat is not affected
 - **Actions**: add, remove, list, enable, disable, update, cleanup
-- **Auto-cleanup**: Removes disabled jobs on session exit
+- **Auto-cleanup**: Removes disabled jobs on exit, and automatically sweeps failed jobs 15 minutes after their last failure
 
 ### Use Cases
 
@@ -61,9 +61,9 @@ Get prompted to do something once at a specific time:
 
 ### Enhanced Pi Features
 
-- ✓ **Live widget** below editor showing active schedules (auto-hides when empty)
+- ✓ **Live widget** below editor showing active schedules (compact one-line rows, auto-hides when empty)
 - ✓ **Human-readable display**: "every minute", "daily at 9:00" instead of raw cron expressions
-- ✓ **Status tracking**: next run, last run, execution count, errors, prompt preview
+- ✓ **Status tracking**: next run, execution count, error state, model badge
 - ✓ **Flexible scheduling**: 6-field cron, intervals (5m, 1h), relative time (+10s), ISO timestamps
 - ✓ **User commands**: `/schedule-prompt` opens a `Jobs` overlay (hotkey-driven: `↑↓` select, `a` add, `t` toggle enabled, `s` toggle scope, `x` remove, `c` cleanup) and a `Settings` submenu
 - ✓ **Persistent settings**: widget visibility persists across sessions and package upgrades (project file overrides global defaults)
@@ -209,7 +209,7 @@ Toggle the default for new jobs in `/schedule-prompt → Settings → Bind new j
 - **Infinite loop prevention**: Blocks scheduled jobs from creating more schedules
 - **Past timestamp detection**: Auto-disables jobs scheduled in the past
 - **Duplicate names**: Prevents name collisions
-- **Auto-cleanup**: Removes disabled jobs on exit
+- **Auto-cleanup**: Removes disabled jobs on exit and failed jobs 15 minutes after their last failure
 
 **Widget:**
 
