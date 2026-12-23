@@ -48,6 +48,13 @@ function exampleJob(overrides: Partial<CronJob> = {}): CronJob {
   } as CronJob;
 }
 
+function makeTheme(): any {
+  return {
+    fg: (_color: string, text: string) => text,
+    bold: (text: string) => text,
+  };
+}
+
 describe("CronWidget — render", () => {
   it("handles jobs with undefined runCount without crashing", () => {
     const job = exampleJob({ runCount: undefined });
@@ -61,8 +68,76 @@ describe("CronWidget — render", () => {
 
     expect(ctx.ui.setWidget).toHaveBeenCalledTimes(1);
     const widgetFactory = ctx.ui.setWidget.mock.calls[0][1];
-    const theme = { fg: () => {}, bold: (s: string) => s, dim: (s: string) => s, error: (s: string) => s, success: (s: string) => s, warning: (s: string) => s, muted: (s: string) => s, accent: (s: string) => s, text: (s: string) => s };
+    const theme = makeTheme();
     const widgetImpl = widgetFactory(null, theme);
     expect(() => widgetImpl.render(100)).not.toThrow();
+  });
+
+  it("renders a compact header plus one line per job (no borders/spacer/prompt preview)", () => {
+    const now = Date.now();
+    const job = exampleJob({
+      name: "nightly-report",
+      prompt: "a very long prompt that must not take a whole column in the widget",
+      lastRun: new Date(now - 2 * 60 * 1000).toISOString(),
+      lastStatus: "error",
+      runCount: 4,
+      model: "gemini-4-neon",
+    });
+    const storage = makeStorage([job]);
+    const scheduler = makeScheduler([job]);
+    (scheduler.getNextRun as any).mockReturnValue(new Date(now + 5 * 60 * 1000));
+    const widget = new CronWidget(storage, scheduler as any, makePi(), () => true, "test-session");
+    const ctx = makeCtx();
+    widget.show(ctx);
+
+    const widgetImpl = ctx.ui.setWidget.mock.calls[0][1](null, makeTheme());
+    const lines: string[] = widgetImpl.render(80);
+
+    expect(lines).toHaveLength(2);
+    expect(lines[0]).toContain("Scheduled");
+    expect(lines[0]).toContain("/schedule-prompt");
+    expect(lines[1]).toContain("nightly-report");
+    expect(lines[1]).toMatch(/in \dm/);
+    expect(lines[1]).toMatch(/failed \dm ago/);
+    expect(lines[1]).toContain("[gemini-4-neon]");
+    expect(lines[1]).toContain("x4");
+    expect(lines[1]).not.toContain("very long prompt");
+    expect(lines[1].length).toBeLessThanOrEqual(81);
+  });
+
+  it("truncates long names to terminal width and drops low-priority metadata first", () => {
+    const job = exampleJob({
+      name: "extremely-long-scheduled-job-name-that-would-overflow-the-widget-width",
+      runCount: 12,
+      model: "gemini-4-neon-xhigh",
+    });
+    const storage = makeStorage([job]);
+    const scheduler = makeScheduler([job]);
+    (scheduler.getNextRun as any).mockReturnValue(new Date(Date.now() + 60_000));
+    const widget = new CronWidget(storage, scheduler as any, makePi(), () => true, "test-session");
+    const ctx = makeCtx();
+    widget.show(ctx);
+
+    const widgetImpl = ctx.ui.setWidget.mock.calls[0][1](null, makeTheme());
+    const lines: string[] = widgetImpl.render(48);
+    expect(lines).toHaveLength(2);
+    expect(lines[1].length).toBeLessThanOrEqual(49);
+    expect(lines[1]).toContain("in 1m");
+    expect(lines[1]).not.toContain("extremely-long-scheduled-job-name-that-would-overflow-the-widget-width");
+  });
+
+  it("marks disabled jobs off without a next-run label", () => {
+    const job = exampleJob({ enabled: false });
+    const storage = makeStorage([job]);
+    const scheduler = makeScheduler([job]);
+    const widget = new CronWidget(storage, scheduler as any, makePi(), () => true, "test-session");
+    const ctx = makeCtx();
+    widget.show(ctx);
+
+    const widgetImpl = ctx.ui.setWidget.mock.calls[0][1](null, makeTheme());
+    const lines: string[] = widgetImpl.render(60);
+    expect(lines).toHaveLength(2);
+    expect(lines[1]).toContain("off");
+    expect(lines[1]).not.toContain("in ");
   });
 });

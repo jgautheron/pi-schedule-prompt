@@ -1,24 +1,27 @@
 /**
- * CronWidget — displays scheduled prompts below the editor
+ * CronWidget — compact scheduled-prompt strip below the editor.
  *
- * Shows a table with status, name, schedule, next run, last run, and run count
- * Auto-refreshes every 30 seconds to update relative times
+ * One borderless line per job: status, name, next run, failed/off state,
+ * model badge and run count. Keeps the persistent UI small while
+ * `/schedule-prompt` still opens the full Jobs view.
  */
 
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
-import { DynamicBorder } from "@earendil-works/pi-coding-agent";
-import { Container, Spacer, Text } from "@earendil-works/pi-tui";
-import { CronScheduler, formatISOShort, humanizeCron } from "../scheduler.js";
+import { CronScheduler } from "../scheduler.js";
 import type { CronStorage } from "../storage.js";
+import type { CronJob } from "../types.js";
 
 const WIDGET_ID = "schedule-prompts";
+const REFRESH_MS = 30_000;
+const MIN_NAME_W = 8;
 
 /**
- * Format relative time (e.g., "in 5m", "2h ago")
+ * Format relative time (e.g., "in 5m", "2h ago").
  */
 function formatRelativeTime(date: Date | string): string {
   const now = Date.now();
   const target = typeof date === "string" ? new Date(date).getTime() : date.getTime();
+  if (!Number.isFinite(target)) return "";
   const diff = target - now;
   const absDiff = Math.abs(diff);
 
@@ -41,6 +44,20 @@ function formatRelativeTime(date: Date | string): string {
   return diff > 0 ? `in ${timeStr}` : `${timeStr} ago`;
 }
 
+function truncate(text: string, maxWidth: number): string {
+  if (maxWidth <= 0) return "";
+  if (text.length <= maxWidth) return text;
+  if (maxWidth <= 3) return text.slice(0, maxWidth);
+  return `${text.slice(0, maxWidth - 3)}...`;
+}
+
+type MetaPart = {
+  plain: string;
+  colored: string;
+  /** Lower numbers are kept longer when the terminal is narrow. */
+  priority: number;
+};
+
 /**
  * Create and manage the cron widget
  */
@@ -62,10 +79,8 @@ export class CronWidget {
   }
 
   /** Jobs this session loads — same predicate as the scheduler. */
-  private loadedJobs() {
-    return this.storage
-      .getAllJobs()
-      .filter((j) => CronScheduler.isLoadedFor(j, this.sessionId));
+  private loadedJobs(): CronJob[] {
+    return this.storage.getAllJobs().filter((j) => CronScheduler.isLoadedFor(j, this.sessionId));
   }
 
   show(ctx: any): void {
@@ -85,10 +100,9 @@ export class CronWidget {
       { placement: "belowEditor" },
     );
 
-    // 30s tick re-renders so relative-time labels ("in 5m") update even when
-    // nothing else changes. Same path as cron:change-driven refresh.
     if (!this.refreshInterval) {
-      this.refreshInterval = setInterval(() => this.refresh(), 30000);
+      this.refreshInterval = setInterval(() => this.refresh(), REFRESH_MS);
+      this.refreshInterval.unref?.();
     }
   }
 
@@ -100,109 +114,126 @@ export class CronWidget {
     }
   }
 
-  /** Re-mount the widget against the latest storage state. `show` handles the
-   *  visibility / empty-list / first-mount cases uniformly. */
+  /** Re-mount the widget against the latest storage state. */
   private refresh(): void {
     if (this.ctx) this.show(this.ctx);
   }
 
+  private statusFor(
+    job: CronJob,
+    theme: any,
+  ): { icon: string; state?: MetaPart } {
+    if (!job.enabled) {
+      return {
+        icon: theme.fg("muted", "✗"),
+        state: { plain: "off", colored: theme.fg("muted", "off"), priority: 1 },
+      };
+    }
+    if (job.lastStatus === "running") {
+      return {
+        icon: theme.fg("warning", "⟳"),
+        state: { plain: "running", colored: theme.fg("warning", "running"), priority: 1 },
+      };
+    }
+    if (job.lastStatus === "error") {
+      const rel = job.lastRun ? formatRelativeTime(job.lastRun) : "";
+      const text = rel ? `failed ${rel}` : "failed";
+      return {
+        icon: theme.fg("error", "!"),
+        state: { plain: text, colored: theme.fg("error", text), priority: 1 },
+      };
+    }
+    return { icon: theme.fg("success", "✓") };
+  }
+
+  private buildMeta(job: CronJob, theme: any): MetaPart[] {
+    const parts: MetaPart[] = [];
+    const { state } = this.statusFor(job, theme);
+    if (state) parts.push(state);
+
+    const nextRun = this.scheduler.getNextRun(job.id);
+    const nextText = nextRun ? formatRelativeTime(nextRun) : "";
+    if (nextText) {
+      parts.push({ plain: nextText, colored: theme.fg("dim", nextText), priority: 2 });
+    }
+
+    if (job.model) {
+      const badge = `[${truncate(job.model, 14)}${job.notify ? "!" : ""}]`;
+      parts.push({ plain: badge, colored: theme.fg("accent", badge), priority: 3 });
+    }
+
+    const runCount = job.runCount ?? 0;
+    if (runCount > 0) {
+      const countText = `x${runCount}`;
+      parts.push({ plain: countText, colored: theme.fg("dim", countText), priority: 4 });
+    }
+
+    return parts;
+  }
+
+  private renderJobLine(
+    job: CronJob,
+    width: number,
+    theme: any,
+  ): string {
+    const usable = Math.max(20, width - 1);
+    const { icon } = this.statusFor(job, theme);
+    let parts = this.buildMeta(job, theme);
+
+    const joinParts = (list: MetaPart[]) => ({
+      plain: list.map((p) => p.plain).join("  "),
+      colored: list.map((p) => p.colored).join("  "),
+    });
+
+    // Drop low-priority metadata (count, model) before squeezing the name.
+    while (parts.length > 1) {
+      const meta = joinParts(parts);
+      if (usable - 3 - meta.plain.length >= MIN_NAME_W) break;
+      const removable = [...parts].sort((a, b) => b.priority - a.priority)[0];
+      if (!removable) break;
+      parts = parts.filter((p) => p !== removable);
+    }
+
+    let meta = joinParts(parts);
+    let nameWidth = usable - 2 - (meta.plain ? meta.plain.length + 2 : 0);
+    if (nameWidth < MIN_NAME_W && meta.plain) {
+      const maxMeta = Math.max(0, usable - 2 - MIN_NAME_W - 2);
+      if (meta.plain.length > maxMeta) {
+        const trimmed = truncate(meta.plain, maxMeta);
+        meta = { plain: trimmed, colored: trimmed };
+        nameWidth = usable - 2 - (meta.plain ? meta.plain.length + 2 : 0);
+      }
+    }
+    const displayName = truncate(job.name || "(unnamed)", Math.max(1, nameWidth));
+    const nameText = job.enabled
+      ? theme.fg("text", displayName)
+      : theme.fg("muted", displayName);
+
+    return ` ${icon} ${nameText}${meta.colored ? `  ${meta.colored}` : ""}`;
+  }
+
   /**
-   * Render the widget content
+   * Render the compact widget content (header + one line per job).
    */
   private renderWidget(width: number, theme: any): string[] {
     const jobs = this.loadedJobs();
-
     // Deduplicate jobs by ID (safeguard against rendering issues)
-    const uniqueJobs = Array.from(
-      new Map(jobs.map(job => [job.id, job])).values()
-    );
-    
-    const container = new Container();
-    const borderColor = (s: string) => theme.fg("accent", s);
+    const uniqueJobs = Array.from(new Map(jobs.map((job) => [job.id, job])).values());
 
-    // Header
-    container.addChild(new DynamicBorder(borderColor));
-    container.addChild(
-      new Text(
-        theme.fg("accent", theme.bold("Scheduled Prompts")) + theme.fg("dim", ` (${uniqueJobs.length} jobs)`),
-        1,
-        0
-      )
-    );
-    container.addChild(new Spacer(1));
-
-    // Job rows
-    const lines: string[] = [];
-    for (const job of uniqueJobs) {
-      // Status icon
-      let statusIcon: string;
-      if (!job.enabled) {
-        statusIcon = theme.fg("muted", "✗");
-      } else if (job.lastStatus === "running") {
-        statusIcon = theme.fg("warning", "⟳");
-      } else if (job.lastStatus === "error") {
-        statusIcon = theme.fg("error", "!");
-      } else {
-        statusIcon = theme.fg("success", "✓");
-      }
-
-      // Name (max 15 chars for column, pad before coloring)
-      const nameRaw = job.name.length > 15 ? job.name.substring(0, 12) + "..." : job.name;
-      const namePadded = nameRaw.padEnd(15);
-      const nameText = job.enabled ? theme.fg("text", namePadded) : theme.fg("muted", namePadded);
-
-      // Schedule (max 15 chars for column, pad before coloring). The helpers
-      // return full strings; we truncate at the column boundary here.
-      let scheduleRaw: string;
-      if (job.type === "cron") {
-        scheduleRaw = humanizeCron(job.schedule);
-      } else if (job.type === "idle") {
-        scheduleRaw = CronScheduler.describeSchedule(job.type, job.schedule);
-      } else if (job.type === "once" && job.schedule.includes("T")) {
-        scheduleRaw = formatISOShort(job.schedule);
-      } else {
-        scheduleRaw = job.schedule;
-      }
-      if (scheduleRaw.length > 15) scheduleRaw = `${scheduleRaw.substring(0, 12)}...`;
-      const schedulePadded = scheduleRaw.padEnd(15);
-      const scheduleText = theme.fg("dim", schedulePadded);
-
-      // Prompt (max 25 chars, pad before coloring)
-      const promptRaw = job.prompt.length > 25 ? job.prompt.substring(0, 22) + "..." : job.prompt;
-      const promptPadded = promptRaw.padEnd(25);
-      const promptText = theme.fg("dim", promptPadded);
-
-      // Next run (max 10 chars, pad before coloring)
-      const nextRun = this.scheduler.getNextRun(job.id);
-      const nextRaw = nextRun ? formatRelativeTime(nextRun) : "-";
-      const nextPadded = nextRaw.padEnd(10);
-      const nextText = nextPadded;
-
-      // Last run (max 10 chars, pad before coloring)
-      const lastRaw = job.lastRun ? formatRelativeTime(job.lastRun) : "never";
-      const lastPadded = lastRaw.padEnd(10);
-      const lastText = job.lastRun ? lastPadded : theme.fg("dim", lastPadded);
-
-      // Run count (pad to 3 chars for alignment)
-      const countText = theme.fg("accent", (job.runCount ?? 0).toString().padEnd(3));
-
-      // Model badge (only for jobs that run in a subagent).
-      // Trailing "!" marks jobs that wake the parent agent on completion (notify=true).
-      const modelBadge = job.model
-        ? " " + theme.fg("accent",
-            `[${job.model.length > 12 ? job.model.substring(0, 9) + "..." : job.model}${job.notify ? "!" : ""}]`)
-        : "";
-
-      // Combine into a row with proper spacing
-      lines.push(
-        ` ${statusIcon} ${nameText} ${scheduleText} ${promptText} ${nextText} ${lastText} ${countText}${modelBadge}`
-      );
+    const countText = `(${uniqueJobs.length})`;
+    const hint = " · /schedule-prompt";
+    let header =
+      ` ${theme.fg("accent", theme.bold("⏱ Scheduled"))}` +
+      theme.fg("dim", ` ${countText}`);
+    if (width >= 44) {
+      header += theme.fg("dim", hint);
     }
 
-    container.addChild(new Text(lines.join("\n"), 1, 0));
-    container.addChild(new DynamicBorder(borderColor));
-
-    return container.render(width);
+    const lines = [header];
+    for (const job of uniqueJobs) {
+      lines.push(this.renderJobLine(job, width, theme));
+    }
+    return lines;
   }
 
   /**
@@ -212,6 +243,7 @@ export class CronWidget {
     this.unsubscribe();
     if (this.refreshInterval) {
       clearInterval(this.refreshInterval);
+      this.refreshInterval = undefined;
     }
   }
 }

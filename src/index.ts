@@ -24,6 +24,16 @@ import { JobsView } from "./ui/jobs-view.js";
 /** Longest pi quit waits for in-flight subagent teardown. */
 const SHUTDOWN_TEARDOWN_TIMEOUT_MS = 10_000;
 
+/** Failed jobs stay visible for 15 minutes so their error can be read, then are swept. */
+export const FAILED_JOB_RETENTION_MS = 15 * 60 * 1000;
+const SWEEP_EVERY_MS = 60 * 1000;
+
+export function isExpiredFailedJob(job: CronJob, nowMs = Date.now()): boolean {
+  if (job.lastStatus !== "error" || job.lastRun === undefined) return false;
+  const lastRunMs = Date.parse(job.lastRun);
+  return Number.isFinite(lastRunMs) && nowMs - lastRunMs >= FAILED_JOB_RETENTION_MS;
+}
+
 /** Resolve when all `pending` settle or after `ms`, whichever is first. */
 export async function waitForTeardowns(pending: Set<Promise<void>>, ms: number): Promise<void> {
   if (pending.size === 0) return;
@@ -165,20 +175,21 @@ export default async function (pi: ExtensionAPI) {
     }
   };
 
-  // A failed job is kept an hour so its error can be read, then swept.
-  const FAILED_KEEP_MS = 60 * 60 * 1000;
-  const SWEEP_EVERY_MS = 10 * 60 * 1000;
-  const failedLongAgo = (j: CronJob) =>
-    j.lastStatus === "error" && j.lastRun !== undefined && Date.now() - Date.parse(j.lastRun) > FAILED_KEEP_MS;
+  // A failed job is kept 15 minutes so its error can be read, then swept.
   let sweepTimer: ReturnType<typeof setInterval> | undefined;
 
   const autoCleanupDisabledJobs = (ctx: any) => {
-    // Only sweep our own (or unbound) disabled jobs — never another session's.
+    // Only sweep our own (or unbound) disabled/failed jobs — never another session's.
     if (!storage) return;
     const mySessionId = ctx.sessionManager.getSessionId();
+    const nowMs = Date.now();
     const disabledJobs = storage
       .getAllJobs()
-      .filter((j) => (!j.enabled || failedLongAgo(j)) && CronScheduler.isLoadedFor(j, mySessionId));
+      .filter(
+        (j) =>
+          (!j.enabled || isExpiredFailedJob(j, nowMs)) &&
+          CronScheduler.isLoadedFor(j, mySessionId),
+      );
 
     if (disabledJobs.length > 0) {
       for (const job of disabledJobs) {
