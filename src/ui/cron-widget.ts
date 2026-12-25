@@ -1,8 +1,8 @@
 /**
  * CronWidget — compact scheduled-prompt strip below the editor.
  *
- * One borderless line per job: status, name, next run, failed/off state,
- * model badge and run count. Keeps the persistent UI small while
+ * One borderless line per job: clock icon, status, name, next run, failed/off
+ * state, model badge and run count. Keeps the persistent UI small while
  * `/schedule-prompt` still opens the full Jobs view.
  */
 
@@ -14,6 +14,7 @@ import type { CronJob } from "../types.js";
 const WIDGET_ID = "schedule-prompts";
 const REFRESH_MS = 30_000;
 const MIN_NAME_W = 8;
+const CLOCK_ICON = "🕐";
 
 /**
  * Format relative time (e.g., "in 5m", "2h ago").
@@ -176,7 +177,7 @@ export class CronWidget {
     width: number,
     theme: any,
   ): string {
-    const usable = Math.max(20, width - 1);
+    const usable = Math.max(20, width);
     const { icon } = this.statusFor(job, theme);
     let parts = this.buildMeta(job, theme);
 
@@ -185,23 +186,27 @@ export class CronWidget {
       colored: list.map((p) => p.colored).join("  "),
     });
 
+    // Visible prefix: space + clock (2 cells) + space + status icon + space.
+    const prefixLen = 1 + CLOCK_ICON.length + 1 + 1 + 1;
+    const clock = theme.fg("accent", CLOCK_ICON);
+
     // Drop low-priority metadata (count, model) before squeezing the name.
     while (parts.length > 1) {
       const meta = joinParts(parts);
-      if (usable - 3 - meta.plain.length >= MIN_NAME_W) break;
+      if (usable - prefixLen - meta.plain.length - 2 >= MIN_NAME_W) break;
       const removable = [...parts].sort((a, b) => b.priority - a.priority)[0];
       if (!removable) break;
       parts = parts.filter((p) => p !== removable);
     }
 
     let meta = joinParts(parts);
-    let nameWidth = usable - 2 - (meta.plain ? meta.plain.length + 2 : 0);
+    let nameWidth = usable - prefixLen - (meta.plain ? meta.plain.length + 2 : 0);
     if (nameWidth < MIN_NAME_W && meta.plain) {
-      const maxMeta = Math.max(0, usable - 2 - MIN_NAME_W - 2);
+      const maxMeta = Math.max(0, usable - prefixLen - MIN_NAME_W - 2);
       if (meta.plain.length > maxMeta) {
         const trimmed = truncate(meta.plain, maxMeta);
         meta = { plain: trimmed, colored: trimmed };
-        nameWidth = usable - 2 - (meta.plain ? meta.plain.length + 2 : 0);
+        nameWidth = usable - prefixLen - (meta.plain ? meta.plain.length + 2 : 0);
       }
     }
     const displayName = truncate(job.name || "(unnamed)", Math.max(1, nameWidth));
@@ -209,31 +214,17 @@ export class CronWidget {
       ? theme.fg("text", displayName)
       : theme.fg("muted", displayName);
 
-    return ` ${icon} ${nameText}${meta.colored ? `  ${meta.colored}` : ""}`;
+    return ` ${clock} ${icon} ${nameText}${meta.colored ? `  ${meta.colored}` : ""}`;
   }
 
   /**
-   * Render the compact widget content (header + one line per job).
+   * Render one line per scheduled prompt (no header).
    */
   private renderWidget(width: number, theme: any): string[] {
     const jobs = this.loadedJobs();
     // Deduplicate jobs by ID (safeguard against rendering issues)
     const uniqueJobs = Array.from(new Map(jobs.map((job) => [job.id, job])).values());
-
-    const countText = `(${uniqueJobs.length})`;
-    const hint = " · /schedule-prompt";
-    let header =
-      ` ${theme.fg("accent", theme.bold("⏱ Scheduled"))}` +
-      theme.fg("dim", ` ${countText}`);
-    if (width >= 44) {
-      header += theme.fg("dim", hint);
-    }
-
-    const lines = [header];
-    for (const job of uniqueJobs) {
-      lines.push(this.renderJobLine(job, width, theme));
-    }
-    return lines;
+    return uniqueJobs.map((job) => this.renderJobLine(job, width, theme));
   }
 
   /**

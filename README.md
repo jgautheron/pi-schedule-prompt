@@ -112,10 +112,9 @@ Agent: [calls schedule_prompt with schedule="+10m", prompt="check the deployment
 The widget displays below your editor (only when jobs exist):
 
 ```
- Scheduled Prompts (3 jobs)
-  ✓ check-logs    every hour      check deployment logs     in 45m    12m ago  5
-  ✗ daily-report  daily           analyze metrics           in 8h     never    0
-  ✓ review-pr     Feb 13 15:30    review PR #123            in 2h     never    0
+ 🕐 ✓ check-logs  in 45m  [gemini-4-neon]  x5
+ 🕐 ✗ daily-report  failed 12m ago
+ 🕐 ✓ review-pr  in 2h
 ```
 
 ### Manual commands

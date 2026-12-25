@@ -73,7 +73,7 @@ describe("CronWidget — render", () => {
     expect(() => widgetImpl.render(100)).not.toThrow();
   });
 
-  it("renders a compact header plus one line per job (no borders/spacer/prompt preview)", () => {
+  it("renders one clock-prefixed line per job with no header (no borders/spacer/prompt preview)", () => {
     const now = Date.now();
     const job = exampleJob({
       name: "nightly-report",
@@ -93,16 +93,17 @@ describe("CronWidget — render", () => {
     const widgetImpl = ctx.ui.setWidget.mock.calls[0][1](null, makeTheme());
     const lines: string[] = widgetImpl.render(80);
 
-    expect(lines).toHaveLength(2);
-    expect(lines[0]).toContain("Scheduled");
-    expect(lines[0]).toContain("/schedule-prompt");
-    expect(lines[1]).toContain("nightly-report");
-    expect(lines[1]).toMatch(/in \dm/);
-    expect(lines[1]).toMatch(/failed \dm ago/);
-    expect(lines[1]).toContain("[gemini-4-neon]");
-    expect(lines[1]).toContain("x4");
-    expect(lines[1]).not.toContain("very long prompt");
-    expect(lines[1].length).toBeLessThanOrEqual(81);
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toContain("🕐");
+    expect(lines[0]).not.toContain("Scheduled");
+    expect(lines[0]).not.toContain("/schedule-prompt");
+    expect(lines[0]).toContain("nightly-report");
+    expect(lines[0]).toMatch(/in \dm/);
+    expect(lines[0]).toMatch(/failed \dm ago/);
+    expect(lines[0]).toContain("[gemini-4-neon]");
+    expect(lines[0]).toContain("x4");
+    expect(lines[0]).not.toContain("very long prompt");
+    expect(lines[0].length).toBeLessThanOrEqual(80);
   });
 
   it("truncates long names to terminal width and drops low-priority metadata first", () => {
@@ -120,10 +121,11 @@ describe("CronWidget — render", () => {
 
     const widgetImpl = ctx.ui.setWidget.mock.calls[0][1](null, makeTheme());
     const lines: string[] = widgetImpl.render(48);
-    expect(lines).toHaveLength(2);
-    expect(lines[1].length).toBeLessThanOrEqual(49);
-    expect(lines[1]).toContain("in 1m");
-    expect(lines[1]).not.toContain("extremely-long-scheduled-job-name-that-would-overflow-the-widget-width");
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toContain("🕐");
+    expect(lines[0].length).toBeLessThanOrEqual(48);
+    expect(lines[0]).toContain("in 1m");
+    expect(lines[0]).not.toContain("extremely-long-scheduled-job-name-that-would-overflow-the-widget-width");
   });
 
   it("marks disabled jobs off without a next-run label", () => {
@@ -136,8 +138,9 @@ describe("CronWidget — render", () => {
 
     const widgetImpl = ctx.ui.setWidget.mock.calls[0][1](null, makeTheme());
     const lines: string[] = widgetImpl.render(60);
-    expect(lines).toHaveLength(2);
-    expect(lines[1]).toContain("off");
-    expect(lines[1]).not.toContain("in ");
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toContain("🕐");
+    expect(lines[0]).toContain("off");
+    expect(lines[0]).not.toContain("in ");
   });
 });

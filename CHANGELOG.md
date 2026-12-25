@@ -8,7 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
-- Compact cron widget: borderless header plus one line per job (status, name, next run, failure/disabled state, model badge, run count). Long names and low-priority metadata are truncated/dropped to fit the terminal; prompt previews are no longer rendered in the persistent widget.
+- Compact cron widget: no header; every scheduled prompt is one line prefixed with a 🕐 clock icon plus status, name, next run, failure/disabled state, model badge and run count. Long names and low-priority metadata are truncated/dropped to fit the terminal; prompt previews are no longer rendered in the persistent widget.
 - Failed jobs are swept automatically 15 minutes after their last failed run (checked every minute), instead of waiting for session restart.
 
 ### Fixed
