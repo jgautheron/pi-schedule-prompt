@@ -112,9 +112,9 @@ Agent: [calls schedule_prompt with schedule="+10m", prompt="check the deployment
 The widget displays below your editor (only when jobs exist):
 
 ```
- 🕐 ✓ check-logs  in 45m  [gemini-4-neon]  x5
- 🕐 ✗ daily-report  failed 12m ago
- 🕐 ✓ review-pr  in 2h
+ ⏱ ✓ check-logs  in 45m  [gemini-4-neon]  x5
+ ⏱ ✗ daily-report  failed 12m ago
+ ⏱ ✓ review-pr  in 2h
 ```
 
 ### Manual commands
@@ -281,7 +281,7 @@ By default a scheduled prompt is injected into your current chat. Set `model` on
   → schedule="+30s", type=once, model="sonnet", prompt="Reply with OK"
 ```
 
-`model` is permissive: pass a fuzzy name (`haiku`, `sonnet`) or fully qualified `provider/model-id`. The first match in the available model registry is used. When the job fires you'll see a `🕐 Scheduled (subagent: <model>)` marker in chat, followed by a `✓ finished` (or `✗ failed`) marker with the response snippet once the subagent completes.
+`model` is permissive: pass a fuzzy name (`haiku`, `sonnet`) or fully qualified `provider/model-id`. The first match in the available model registry is used. When the job fires you'll see a `⏱ Scheduled (subagent: <model>)` marker in chat, followed by a `✓ finished` (or `✗ failed`) marker with the response snippet once the subagent completes.
 
 By default the result is shown in chat but the parent agent is **not** woken up — you read it, the agent isn't interrupted. Set `notify: true` on the job if you want the parent to react to each completion (e.g. for autonomous workflows). Recommended only for low-frequency jobs; a `notify: true` recurring job that fires every 5 minutes will trigger a parent-agent turn every 5 minutes.
 

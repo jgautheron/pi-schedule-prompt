@@ -14,7 +14,8 @@ import type { CronJob } from "../types.js";
 const WIDGET_ID = "schedule-prompts";
 const REFRESH_MS = 30_000;
 const MIN_NAME_W = 8;
-const CLOCK_ICON = "🕐";
+// A plain font glyph, one cell wide. The emoji clocks are drawn in color and pull the eye.
+const CLOCK_ICON = "⏱";
 
 /**
  * Format relative time (e.g., "in 5m", "2h ago").
@@ -186,9 +187,9 @@ export class CronWidget {
       colored: list.map((p) => p.colored).join("  "),
     });
 
-    // Visible prefix: space + clock (2 cells) + space + status icon + space.
+    // Visible prefix: space + clock + space + status icon + space.
     const prefixLen = 1 + CLOCK_ICON.length + 1 + 1 + 1;
-    const clock = theme.fg("accent", CLOCK_ICON);
+    const clock = theme.fg("dim", CLOCK_ICON);
 
     // Drop low-priority metadata (count, model) before squeezing the name.
     while (parts.length > 1) {

@@ -94,7 +94,7 @@ describe("CronWidget — render", () => {
     const lines: string[] = widgetImpl.render(80);
 
     expect(lines).toHaveLength(1);
-    expect(lines[0]).toContain("🕐");
+    expect(lines[0]).toContain("⏱");
     expect(lines[0]).not.toContain("Scheduled");
     expect(lines[0]).not.toContain("/schedule-prompt");
     expect(lines[0]).toContain("nightly-report");
@@ -122,7 +122,7 @@ describe("CronWidget — render", () => {
     const widgetImpl = ctx.ui.setWidget.mock.calls[0][1](null, makeTheme());
     const lines: string[] = widgetImpl.render(48);
     expect(lines).toHaveLength(1);
-    expect(lines[0]).toContain("🕐");
+    expect(lines[0]).toContain("⏱");
     expect(lines[0].length).toBeLessThanOrEqual(48);
     expect(lines[0]).toContain("in 1m");
     expect(lines[0]).not.toContain("extremely-long-scheduled-job-name-that-would-overflow-the-widget-width");
@@ -139,7 +139,7 @@ describe("CronWidget — render", () => {
     const widgetImpl = ctx.ui.setWidget.mock.calls[0][1](null, makeTheme());
     const lines: string[] = widgetImpl.render(60);
     expect(lines).toHaveLength(1);
-    expect(lines[0]).toContain("🕐");
+    expect(lines[0]).toContain("⏱");
     expect(lines[0]).toContain("off");
     expect(lines[0]).not.toContain("in ");
   });

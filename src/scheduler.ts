@@ -527,7 +527,7 @@ export class CronScheduler {
     // the conversation ends on assistant and Anthropic 400s.
     this.pi.sendMessage({
       customType: "scheduled_prompt",
-      content: [{ type: "text", text: `🕐 Scheduled (subagent: ${model}): ${job.name}` }],
+      content: [{ type: "text", text: `⏱ Scheduled (subagent: ${model}): ${job.name}` }],
       display: true,
       details: {
         jobId: job.id,

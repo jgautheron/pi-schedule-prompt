@@ -94,7 +94,7 @@ export default async function (pi: ExtensionAPI) {
     switch (details?.mode) {
       case "subagent_start":
         line =
-          theme.fg("accent", `🕐 Scheduled${tag}: ${jobName}`) +
+          theme.fg("accent", `⏱ Scheduled${tag}: ${jobName}`) +
           (prompt ? theme.fg("dim", ` → "${prompt}"`) : "");
         break;
       case "subagent_done":
@@ -109,7 +109,7 @@ export default async function (pi: ExtensionAPI) {
         break;
       default:
         line =
-          theme.fg("accent", `🕐 Scheduled: ${jobName}`) +
+          theme.fg("accent", `⏱ Scheduled: ${jobName}`) +
           (prompt ? theme.fg("dim", ` → "${prompt}"`) : "");
     }
 
